@@ -91,6 +91,16 @@ struct Property
         cbindgen_private::slint_property_register_as_dependency(&inner);
     }
 
+    // Only the compiler supplies this captureless lambda. Store the weak handle alone so
+    // bindings on the same component can share their allocation and destruction code.
+    template<typename Weak, typename F>
+    void set_generated_binding(const Weak &self, F) const
+    {
+        set_weak_binding(self, [](void *user_data, void *value) {
+            *static_cast<T *>(value) = evaluate_generated_binding<F>(*static_cast<Weak *>(user_data));
+        });
+    }
+
     template<typename F>
     void set_binding(F binding) const
     {
@@ -261,6 +271,23 @@ struct Property
     void set_constant() const { cbindgen_private::slint_property_set_constant(&inner); }
 
 private:
+    template<typename F, typename Weak>
+    static T evaluate_generated_binding(const Weak &self)
+    {
+        if (auto rc = self.lock()) {
+            return F {}(&**rc);
+        }
+        return T();
+    }
+
+    template<typename Weak>
+    void set_weak_binding(const Weak &self, void (*evaluate)(void *, void *)) const
+    {
+        cbindgen_private::slint_property_set_binding(
+                &inner, evaluate, new Weak(self),
+                [](void *data) { delete static_cast<Weak *>(data); }, nullptr, nullptr);
+    }
+
     cbindgen_private::PropertyHandleOpaque inner;
     mutable T value {};
     template<typename F>

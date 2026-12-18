@@ -33,9 +33,13 @@ struct Callback<Ret(Arg...)>
         cbindgen_private::slint_callback_set_handler(
                 &inner,
                 [](void *user_data, const void *arg, void *ret) {
-                    *reinterpret_cast<Ret *>(ret) =
-                            std::apply(*reinterpret_cast<F *>(user_data),
-                                       *reinterpret_cast<const Tuple *>(arg));
+                    auto &handler = *reinterpret_cast<F *>(user_data);
+                    auto &result = *reinterpret_cast<Ret *>(ret);
+                    if constexpr (sizeof...(Arg) == 0) {
+                        result = handler();
+                    } else {
+                        result = std::apply(handler, *reinterpret_cast<const Tuple *>(arg));
+                    }
                 },
                 new F(std::move(binding)),
                 [](void *user_data) { delete reinterpret_cast<F *>(user_data); });
@@ -77,8 +81,12 @@ struct Callback<void(Arg...)>
         cbindgen_private::slint_callback_set_handler(
                 &inner,
                 [](void *user_data, const void *arg, void *) {
-                    std::apply(*reinterpret_cast<F *>(user_data),
-                               *reinterpret_cast<const Tuple *>(arg));
+                    auto &handler = *reinterpret_cast<F *>(user_data);
+                    if constexpr (sizeof...(Arg) == 0) {
+                        handler();
+                    } else {
+                        std::apply(handler, *reinterpret_cast<const Tuple *>(arg));
+                    }
                 },
                 new F(std::move(binding)),
                 [](void *user_data) { delete reinterpret_cast<F *>(user_data); });

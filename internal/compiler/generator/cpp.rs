@@ -815,7 +815,7 @@ fn handle_property_init(
                                 []([[maybe_unused]] auto self, uint64_t **start_time) -> ::slint::cbindgen_private::PropertyAnimation {{ {animation_code} }});"
                         ),
                         None => format!(
-                            "::slint::private_api::set_property_binding({prop_access}, self_weak_mapped, {binding_code});"
+                            "{prop_access}.set_generated_binding(self_weak_mapped, {binding_code});"
                         ),
                     }
                 } else {

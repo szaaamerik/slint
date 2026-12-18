@@ -535,8 +535,12 @@ template<typename T, typename X, typename F>
 void set_property_binding(const Property<T> &property,
                           const vtable::VWeakMapped<ItemTreeVTable, const X> &self, F binding)
 {
-    property.set_binding(
-            [self, binding]() { return call_if_alive(self, binding, [] { return T(); }); });
+    property.set_binding([self, binding]() -> T {
+        if (auto rc = self.lock()) {
+            return binding(&**rc);
+        }
+        return T();
+    });
 }
 
 /// Like `set_property_binding`, for an animated binding.
@@ -547,7 +551,12 @@ void set_animated_property_binding(const Property<T> &property,
                                    F binding, A animation)
 {
     property.set_animated_binding(
-            [self, binding]() { return call_if_alive(self, binding, [] { return T(); }); },
+            [self, binding]() -> T {
+                if (auto rc = self.lock()) {
+                    return binding(&**rc);
+                }
+                return T();
+            },
             [self, animation](uint64_t **start_time) {
                 return call_if_alive(
                         self, [&](auto alive) { return animation(alive, start_time); },
